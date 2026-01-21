@@ -6,8 +6,6 @@ export const en: TranslationKeys = {
     addSelectionToChat: 'Add selection to chat',
     addFileToChat: 'Add file to chat',
     addFolderToChat: 'Add folder to chat',
-    rebuildVaultIndex: 'Rebuild entire vault index',
-    updateVaultIndex: 'Update index for modified files',
     continueWriting: 'AI continue writing',
     continueWritingSelected: 'AI continue writing (selection)',
     customContinueWriting: 'AI custom continue',
@@ -317,68 +315,87 @@ export const en: TranslationKeys = {
       noEmbeddingModelsConfigured: 'No embedding models configured',
     },
     rag: {
-      title: 'Retrieval-augmented generation (rag)',
-      enableRag: 'Show retrieval-augmented generation settings',
-      enableRagDesc:
-        'Toggle visibility of the retrieval-augmented generation options below.',
-      embeddingModel: 'Embedding model',
-      embeddingModelDesc: 'Choose the model you want to use for embeddings',
-      chunkSize: 'Chunk size',
-      chunkSizeDesc:
-        "Set the chunk size for text splitting. After changing this, please re-index the vault using the 'rebuild entire vault index' command.",
       thresholdTokens: 'Threshold tokens',
       thresholdTokensDesc:
         'Maximum number of tokens before switching to retrieval-augmented generation; if the total tokens from mentioned files exceed this, the plugin uses retrieval-augmented generation instead of including all file contents.',
-      minSimilarity: 'Minimum similarity',
-      minSimilarityDesc:
-        'Minimum similarity score for retrieval-augmented generation results; higher values return more relevant but potentially fewer results.',
-      limit: 'Limit',
-      limitDesc:
-        'Maximum number of retrieval-augmented generation results to include in the prompt; higher values provide more context but increase token usage.',
-      includePatterns: 'Include patterns',
-      includePatternsDesc:
-        "Specify glob patterns to include files in indexing (one per line); for example, use 'notes/**' for all files in the notes folder, leave empty to include all files, and rebuild the entire vault index after changes.",
-      excludePatterns: 'Exclude patterns',
-      excludePatternsDesc:
-        "Specify glob patterns to exclude files from indexing (one per line); for example, use 'notes/**' for all files in the notes folder, leave empty to exclude nothing, and rebuild the entire vault index after changes.",
-      testPatterns: 'Test patterns',
-      manageEmbeddingDatabase: 'Manage embedding database',
-      manage: 'Manage',
-      rebuildIndex: 'Rebuild index',
-      // UI additions
-      selectedFolders: 'Selected folders',
-      excludedFolders: 'Excluded folders',
-      selectFoldersPlaceholder:
-        'Click here to select folders (leave empty to include all)',
-      selectFilesOrFoldersPlaceholder:
-        'Click here to pick files or folders (leave empty for the entire vault)',
-      selectExcludeFoldersPlaceholder:
-        'Click here to select folders to exclude (leave empty to exclude nothing)',
-      conflictNoteDefaultInclude:
-        'Tip: no include folders are selected, so all are included by default; if exclude folders are set, exclusion takes precedence.',
-      conflictExact:
-        'The following folders are both included and excluded; they will be excluded:',
-      conflictParentExclude:
-        'The following included folders are under excluded parents and will be excluded:',
-      conflictChildExclude:
-        'The following excluded subfolders are under included folders (partial exclusion applies):',
-      conflictRule:
-        'When include and exclude overlap, exclusion takes precedence.',
-      // Auto update
-      autoUpdate: 'Auto update index',
-      autoUpdateDesc:
-        'When files within the included folders change, perform incremental updates automatically based on the minimum interval; default once per day.',
-      autoUpdateInterval: 'Minimum interval (hours)',
-      autoUpdateIntervalDesc:
-        'Only trigger auto update after this interval to avoid frequent re-indexing.',
-      manualUpdateNow: 'Update now',
-      manualUpdateNowDesc:
-        'Run an incremental update immediately and record the last updated time.',
-      advanced: 'Advanced settings',
-      // Index progress header/status
-      indexProgressTitle: 'Retrieval-augmented generation index progress',
-      indexing: 'In progress',
-      notStarted: 'Not started',
+    },
+    lightrag: {
+      title: 'LightRAG Integration',
+      enableLightrag: 'Enable LightRAG',
+      enableLightragDesc:
+        'Use LightRAG for knowledge graph-based retrieval.',
+      updateFailed: 'Failed to update LightRAG settings',
+      serverUrl: 'Server URL',
+      serverUrlDesc: 'URL of the LightRAG server (default: http://localhost:9621)',
+      defaultQueryMode: 'Default Query Mode',
+      defaultQueryModeDesc: 'Default mode for LightRAG queries.',
+      queryModeLocal: 'Local (entity-centric)',
+      queryModeGlobal: 'Global (community-based)',
+      queryModeHybrid: 'Hybrid (combined)',
+      queryModeNaive: 'Naive (basic RAG)',
+      queryModeMix: 'Mix (all modes)',
+      advancedTitle: 'Advanced & Status',
+      serverRunning: 'Server running',
+      serverNotRunning: 'Server not running',
+      serverMode: 'Server Mode',
+      serverModeDesc:
+        'External: connect to running server. Auto-start: start server automatically.',
+      serverModeExternal: 'External',
+      serverModeAutoStart: 'Auto-start',
+      serverPath: 'Server Path',
+      serverPathDesc: 'Path to the lightrag-server binary.',
+      workingDir: 'Working Directory',
+      workingDirDesc:
+        'Directory where LightRAG stores its index and knowledge graph. Defaults to .lightrag in your vault.',
+      apiKey: 'API Key (optional)',
+      apiKeyDesc: 'API key for server authentication.',
+      mcpServerPath: 'MCP Server Path (optional)',
+      mcpServerPathDesc: 'Path to the LightRAG MCP server script.',
+      serverStatus: 'Server Status',
+      statusRunning: 'Running - documents indexed',
+      statusNotRunning: 'Not running',
+      statusUnknown: 'Click refresh to check',
+      refreshStatus: 'Refresh status',
+      indexVault: 'Index Vault',
+      indexVaultDesc: 'Index all vault documents into LightRAG knowledge graph.',
+      indexVaultButton: 'Index Vault',
+      enableFirst: 'Please enable LightRAG first',
+      indexing: 'Indexing vault with LightRAG...',
+      indexReadingFiles: 'Reading files...',
+      indexSubmitting: 'Submitting documents...',
+      indexPipelineProgress: 'Processing batches...',
+      indexTimeout: 'Indexing timeout - check server status',
+      indexProgress: 'Indexing documents...',
+      indexComplete: 'LightRAG indexing complete',
+      indexFailed: 'LightRAG indexing failed: ',
+      clearIndex: 'Clear Index',
+      clearIndexDesc: 'Delete all documents from the LightRAG index. Type "delete" to confirm.',
+      clearIndexPlaceholder: 'Type "delete" to confirm',
+      clearIndexButton: 'Clear',
+      clearingIndex: 'Clearing LightRAG index...',
+      clearIndexComplete: 'LightRAG index cleared',
+      clearIndexFailed: 'Failed to clear index: ',
+      envConfig: 'Server Configuration (.env)',
+      envConfigDesc:
+        'Configure LLM binding, embedding model, and other server settings. This file will be written to the working directory.',
+      saveEnv: 'Save .env',
+      resetEnv: 'Reset to Defaults',
+      envSaved: '.env file saved successfully',
+      envSaveFailed: 'Failed to save .env file: ',
+      serverControl: 'Server Control',
+      serverProcessRunning: 'Server process is running',
+      serverProcessStopped: 'Server process is not running',
+      startServer: 'Start Server',
+      stopServer: 'Stop',
+      restartServer: 'Restart',
+      serverStarting: 'Starting LightRAG server...',
+      serverStarted: 'Server started successfully',
+      serverStartFailed: 'Failed to start server: ',
+      serverStopped: 'Server stopped',
+      serverStopFailed: 'Failed to stop server: ',
+      serverRestarting: 'Restarting LightRAG server...',
+      serverRestarted: 'Server restarted successfully',
+      serverRestartFailed: 'Failed to restart server: ',
     },
     mcp: {
       title: 'Model context protocol (mcp)',
@@ -667,16 +684,6 @@ export const en: TranslationKeys = {
   },
 
   notices: {
-    rebuildingIndex: 'Rebuilding vault index…',
-    rebuildComplete: 'Rebuilding vault index complete.',
-    rebuildFailed: 'Rebuilding vault index failed.',
-    pgliteUnavailable:
-      'PGlite resources unavailable; please reinstall the plugin.',
-    downloadingPglite:
-      'Downloading PGlite dependencies from the content delivery network (~20 megabytes); this may take a moment…',
-    updatingIndex: 'Updating vault index…',
-    indexUpdated: 'Vault index updated.',
-    indexUpdateFailed: 'Vault index update failed.',
     migrationComplete: 'Migration to JSON storage completed successfully.',
     migrationFailed:
       'Failed to migrate to JSON storage; please check the console for details.',

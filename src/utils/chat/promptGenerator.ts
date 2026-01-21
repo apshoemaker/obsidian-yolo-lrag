@@ -1,10 +1,14 @@
 import { App, TFile, htmlToMarkdown, requestUrl } from 'obsidian'
 
 import { editorStateToPlainText } from '../../components/chat-view/chat-input/utils/editor-state-to-plain-text'
-import { QueryProgressState } from '../../components/chat-view/QueryProgress'
-import { RAGEngine } from '../../core/rag/ragEngine'
-import { SelectEmbedding } from '../../database/schema'
 import { SmartComposerSettings } from '../../settings/schema/setting.types'
+
+// Simple progress state type for LightRAG queries
+export type QueryProgressState =
+  | { type: 'reading-mentionables' }
+  | { type: 'querying' }
+  | { type: 'querying-done' }
+  | { type: 'idle' }
 import {
   ChatAssistantMessage,
   ChatMessage,
@@ -12,6 +16,10 @@ import {
   ChatUserMessage,
 } from '../../types/chat'
 import { ChatModel } from '../../types/chat-model.types'
+import {
+  LightRAGQueryResult,
+  LightRAGReference,
+} from '../../types/lightrag.types'
 import { ContentPart, RequestMessage } from '../../types/llm/request'
 import {
   MentionableBlock,
@@ -31,20 +39,26 @@ import {
 
 import { YoutubeTranscript, isYoutubeUrl } from './youtube-transcript'
 
+/** Function type for LightRAG queries */
+export type LightRAGQueryFn = (
+  query: string,
+  onlyContext?: boolean,
+) => Promise<LightRAGQueryResult>
+
 export class PromptGenerator {
-  private getRagEngine: () => Promise<RAGEngine>
+  private queryLightRAG?: LightRAGQueryFn
   private app: App
   private settings: SmartComposerSettings
   private MAX_CONTEXT_MESSAGES = 32
 
   constructor(
-    getRagEngine: () => Promise<RAGEngine>,
     app: App,
     settings: SmartComposerSettings,
+    queryLightRAG?: LightRAGQueryFn,
   ) {
-    this.getRagEngine = getRagEngine
     this.app = app
     this.settings = settings
+    this.queryLightRAG = queryLightRAG
   }
 
   public async generateRequestMessages({
@@ -70,14 +84,14 @@ export class PromptGenerator {
           message.role === 'user' &&
           (!message.promptContent || message.mentionables.length > 0)
         ) {
-          const { promptContent, similaritySearchResults } =
+          const { promptContent, shouldUseRAG: usedRAG } =
             await this.compileUserMessagePrompt({
               message,
             })
           return {
             ...message,
             promptContent,
-            similaritySearchResults,
+            usedLightRAG: usedRAG,
           }
         }
         return message
@@ -95,7 +109,7 @@ export class PromptGenerator {
     if (!lastUserMessage) {
       throw new Error('No user messages found')
     }
-    const shouldUseRAG = lastUserMessage.similaritySearchResults !== undefined
+    const shouldUseRAG = (lastUserMessage as ChatUserMessage & { usedLightRAG?: boolean }).usedLightRAG === true
 
     const isBaseModel = Boolean(model.isBaseModel)
     const baseModelSpecialPrompt = (
@@ -288,9 +302,7 @@ ${message.annotations
   }): Promise<{
     promptContent: ChatUserMessage['promptContent']
     shouldUseRAG: boolean
-    similaritySearchResults?: (Omit<SelectEmbedding, 'embedding'> & {
-      similarity: number
-    })[]
+    lightragSources?: LightRAGReference[]
   }> {
     try {
       if (!message.content) {
@@ -300,7 +312,6 @@ ${message.annotations
         }
       }
       const query = editorStateToPlainText(message.content)
-      let similaritySearchResults = undefined
 
       const mentionablesRequireVaultSearch = message.mentionables.some(
         (m): m is MentionableVault => m.type === 'vault',
@@ -339,34 +350,31 @@ ${message.annotations
         shouldSearchEntireVault || (await exceedsTokenThreshold())
 
       let filePrompt: string
-      if (shouldUseRAG) {
-        similaritySearchResults = shouldSearchEntireVault
-          ? await (
-              await this.getRagEngine()
-            ).processQuery({
-              query,
-              onQueryProgressChange: onQueryProgressChange,
-            }) // TODO: Add similarity boosting for mentioned files or folders
-          : await (
-              await this.getRagEngine()
-            ).processQuery({
-              query,
-              scope: {
-                files: files.map((f) => f.path),
-                folders: folders.map((f) => f.path),
-              },
-              onQueryProgressChange: onQueryProgressChange,
-            })
-        filePrompt = `## Potentially Relevant Snippets from the current vault
-${similaritySearchResults
-  .map(({ path, content, metadata }) => {
-    const newContent = this.addLineNumbersToContent({
-      content,
-      startLine: metadata.startLine,
-    })
-    return `\`\`\`${path}\n${newContent}\n\`\`\`\n`
-  })
-  .join('')}\n`
+      let lightragPrompt = ''
+      let lightragSources: LightRAGReference[] | undefined
+
+      if (shouldUseRAG && this.queryLightRAG) {
+        // LightRAG retrieval
+        try {
+          onQueryProgressChange?.({
+            type: 'reading-mentionables',
+          })
+          const lightragResult = await this.queryLightRAG(query, true)
+          if (lightragResult.response) {
+            lightragPrompt = `## Knowledge Graph Context (LightRAG)
+${lightragResult.response}
+
+`
+          }
+          // Capture references for display
+          if (lightragResult.references && lightragResult.references.length > 0) {
+            lightragSources = lightragResult.references
+          }
+        } catch (error) {
+          console.warn('[PromptGenerator] LightRAG query failed:', error)
+        }
+        // No vector results in LightRAG-only mode
+        filePrompt = ''
       } else {
         filePrompt = allFiles
           .map((file, index) => {
@@ -426,11 +434,11 @@ ${await this.getWebsiteContent(url)}
           ),
           {
             type: 'text',
-            text: `${filePrompt}${blockPrompt}${urlPrompt}\n\n${query}\n\n`,
+            text: `${lightragPrompt}${filePrompt}${blockPrompt}${urlPrompt}\n\n${query}\n\n`,
           },
         ],
-        shouldUseRAG,
-        similaritySearchResults: similaritySearchResults,
+        shouldUseRAG: shouldUseRAG && this.queryLightRAG !== undefined,
+        lightragSources,
       }
     } catch (error) {
       console.error('Failed to compile user message', error)
@@ -451,10 +459,14 @@ ${await this.getWebsiteContent(url)}
     // Build user custom instructions section (priority: placed first)
     const customInstructionsSection = this.buildCustomInstructionsSection()
 
+    // Check if an assistant is selected (to avoid overriding persona)
+    const hasAssistant = !!this.settings.currentAssistantId &&
+      !!this.settings.assistants?.find(a => a.id === this.settings.currentAssistantId)
+
     // Build base behavior section
     const baseBehaviorSection = useRAGPrompt
       ? this.buildRAGBehaviorSection(hasTools)
-      : this.buildDefaultBehaviorSection(hasTools)
+      : this.buildDefaultBehaviorSection(hasTools, hasAssistant)
 
     // Build output format section
     const outputFormatSection = useRAGPrompt
@@ -511,8 +523,15 @@ ${customInstruction}
     return parts.join('\n\n')
   }
 
-  private buildDefaultBehaviorSection(hasTools: boolean): string {
-    let section = `You are an intelligent assistant.
+  private buildDefaultBehaviorSection(hasTools: boolean, hasAssistant: boolean = false): string {
+    // When an assistant is selected, don't override the persona with "You are an intelligent assistant"
+    // Instead, just provide formatting guidelines
+    let section = hasAssistant
+      ? `## Response Guidelines
+- Format your responses in Markdown.
+- Always reply in the same language as the user's message.
+- Your replies should be detailed and insightful.`
+      : `You are an intelligent assistant.
 
 - Format your responses in Markdown.
 - Always reply in the same language as the user's message.

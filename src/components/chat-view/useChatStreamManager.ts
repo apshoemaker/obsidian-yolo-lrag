@@ -18,12 +18,15 @@ import { PromptGenerator } from '../../utils/chat/promptGenerator'
 import { ResponseGenerator } from '../../utils/chat/responseGenerator'
 import { ErrorModal } from '../modals/ErrorModal'
 
+type ChatMode = 'chat' | 'agent'
+
 type UseChatStreamManagerParams = {
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>
   autoScrollToBottom: () => void
   promptGenerator: PromptGenerator
   conversationOverrides?: ConversationOverrideSettings
   modelId: string
+  chatMode?: ChatMode
 }
 
 export type UseChatStreamManager = {
@@ -41,10 +44,19 @@ export function useChatStreamManager({
   promptGenerator,
   conversationOverrides,
   modelId,
+  chatMode = 'chat',
 }: UseChatStreamManagerParams): UseChatStreamManager {
   const app = useApp()
   const { settings } = useSettings()
   const { getMcpManager } = useMcp()
+
+  // Use refs to ensure the mutation function always accesses the latest values
+  // (useMutation's mutationFn captures closure values and doesn't re-capture on prop changes)
+  const promptGeneratorRef = useRef(promptGenerator)
+  promptGeneratorRef.current = promptGenerator
+
+  const chatModeRef = useRef(chatMode)
+  chatModeRef.current = chatMode
 
   const activeStreamAbortControllersRef = useRef<AbortController[]>([])
 
@@ -102,9 +114,9 @@ export function useChatStreamManager({
           model,
           messages: chatMessages,
           conversationId,
-          enableTools: settings.chatOptions.enableTools,
+          enableTools: chatModeRef.current === 'agent' && settings.chatOptions.enableTools,
           maxAutoIterations: settings.chatOptions.maxAutoIterations,
-          promptGenerator,
+          promptGenerator: promptGeneratorRef.current,
           mcpManager,
           abortSignal: abortController.signal,
           requestParams: {

@@ -7,8 +7,6 @@ export type TranslationKeys = {
     addSelectionToChat: string
     addFileToChat: string
     addFolderToChat: string
-    rebuildVaultIndex: string
-    updateVaultIndex: string
     continueWriting: string
     continueWritingSelected: string
     customContinueWriting: string
@@ -248,50 +246,87 @@ export type TranslationKeys = {
       noEmbeddingModelsConfigured: string
     }
     rag: {
-      title: string
-      enableRag: string
-      enableRagDesc: string
-      embeddingModel: string
-      embeddingModelDesc: string
-      chunkSize: string
-      chunkSizeDesc: string
       thresholdTokens: string
       thresholdTokensDesc: string
-      minSimilarity: string
-      minSimilarityDesc: string
-      limit: string
-      limitDesc: string
-      includePatterns: string
-      includePatternsDesc: string
-      excludePatterns: string
-      excludePatternsDesc: string
-      testPatterns: string
-      manageEmbeddingDatabase: string
-      manage: string
-      rebuildIndex: string
-      // UI additions
-      selectedFolders?: string
-      excludedFolders?: string
-      selectFoldersPlaceholder?: string
-      selectFilesOrFoldersPlaceholder?: string
-      selectExcludeFoldersPlaceholder?: string
-      conflictNoteDefaultInclude?: string
-      conflictExact?: string
-      conflictParentExclude?: string
-      conflictChildExclude?: string
-      conflictRule?: string
-      // Auto update additions
-      autoUpdate?: string
-      autoUpdateDesc?: string
-      autoUpdateInterval?: string
-      autoUpdateIntervalDesc?: string
-      manualUpdateNow?: string
-      manualUpdateNowDesc?: string
-      advanced?: string
-      // Index progress header/status
-      indexProgressTitle?: string
+    }
+    lightrag?: {
+      title?: string
+      enableLightrag?: string
+      enableLightragDesc?: string
+      updateFailed?: string
+      ragMode?: string
+      ragModeDesc?: string
+      ragModeVector?: string
+      ragModeLightrag?: string
+      ragModeHybrid?: string
+      serverUrl?: string
+      serverUrlDesc?: string
+      defaultQueryMode?: string
+      defaultQueryModeDesc?: string
+      queryModeLocal?: string
+      queryModeGlobal?: string
+      queryModeHybrid?: string
+      queryModeNaive?: string
+      queryModeMix?: string
+      advancedTitle?: string
+      serverRunning?: string
+      serverNotRunning?: string
+      serverMode?: string
+      serverModeDesc?: string
+      serverModeExternal?: string
+      serverModeAutoStart?: string
+      serverPath?: string
+      serverPathDesc?: string
+      workingDir?: string
+      workingDirDesc?: string
+      apiKey?: string
+      apiKeyDesc?: string
+      mcpServerPath?: string
+      mcpServerPathDesc?: string
+      serverStatus?: string
+      statusRunning?: string
+      statusNotRunning?: string
+      statusUnknown?: string
+      refreshStatus?: string
+      indexVault?: string
+      indexVaultDesc?: string
+      indexVaultButton?: string
+      enableFirst?: string
       indexing?: string
-      notStarted?: string
+      indexReadingFiles?: string
+      indexSubmitting?: string
+      indexPipelineProgress?: string
+      indexTimeout?: string
+      indexProgress?: string
+      indexComplete?: string
+      indexFailed?: string
+      clearIndex?: string
+      clearIndexDesc?: string
+      clearIndexPlaceholder?: string
+      clearIndexButton?: string
+      clearingIndex?: string
+      clearIndexComplete?: string
+      clearIndexFailed?: string
+      envConfig?: string
+      envConfigDesc?: string
+      saveEnv?: string
+      resetEnv?: string
+      envSaved?: string
+      envSaveFailed?: string
+      serverControl?: string
+      serverProcessRunning?: string
+      serverProcessStopped?: string
+      startServer?: string
+      stopServer?: string
+      restartServer?: string
+      serverStarting?: string
+      serverStarted?: string
+      serverStartFailed?: string
+      serverStopped?: string
+      serverStopFailed?: string
+      serverRestarting?: string
+      serverRestarted?: string
+      serverRestartFailed?: string
     }
     mcp: {
       title: string
@@ -575,14 +610,6 @@ export type TranslationKeys = {
 
   // Notices and Messages
   notices: {
-    rebuildingIndex: string
-    rebuildComplete: string
-    rebuildFailed: string
-    pgliteUnavailable: string
-    downloadingPglite: string
-    updatingIndex: string
-    indexUpdated: string
-    indexUpdateFailed: string
     migrationComplete: string
     migrationFailed: string
     reloadingPlugin: string

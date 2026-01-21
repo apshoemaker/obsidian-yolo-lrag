@@ -26,21 +26,16 @@ import React, { useMemo, useState } from 'react'
 
 import {
   DEFAULT_CHAT_MODELS,
-  DEFAULT_EMBEDDING_MODELS,
   PROVIDER_TYPES_INFO,
 } from '../../../constants'
 import { useLanguage } from '../../../contexts/language-context'
 import { useSettings } from '../../../contexts/settings-context'
-import { getEmbeddingModelClient } from '../../../core/rag/embedding'
 import SmartComposerPlugin from '../../../main'
 import { ChatModel } from '../../../types/chat-model.types'
-import { EmbeddingModel } from '../../../types/embedding-model.types'
 import { LLMProvider } from '../../../types/provider.types'
 import { ObsidianToggle } from '../../common/ObsidianToggle'
 import { AddChatModelModal } from '../modals/AddChatModelModal'
-import { AddEmbeddingModelModal } from '../modals/AddEmbeddingModelModal'
 import { EditChatModelModal } from '../modals/EditChatModelModal'
-import { EditEmbeddingModelModal } from '../modals/EditEmbeddingModelModal'
 import {
   AddProviderModal,
   EditProviderModal,
@@ -59,14 +54,11 @@ type ProviderSectionItemProps = {
   isExpanded: boolean
   toggleProvider: (id: string) => void
   chatModels: ChatModel[]
-  embeddingModels: EmbeddingModel[]
   modelSensors: ReturnType<typeof useSensors>
   handleDeleteProvider: (provider: LLMProvider) => void
   handleDeleteChatModel: (modelId: string) => void
-  handleDeleteEmbeddingModel: (modelId: string) => void
   handleToggleEnableChatModel: (modelId: string, value: boolean) => void
   handleChatModelDragEnd: (event: DragEndEvent) => void
-  handleEmbeddingModelDragEnd: (event: DragEndEvent) => void
 }
 
 function ProviderSectionItem({
@@ -77,14 +69,11 @@ function ProviderSectionItem({
   isExpanded,
   toggleProvider,
   chatModels,
-  embeddingModels,
   modelSensors,
   handleDeleteProvider,
   handleDeleteChatModel,
-  handleDeleteEmbeddingModel,
   handleToggleEnableChatModel,
   handleChatModelDragEnd,
-  handleEmbeddingModelDragEnd,
 }: ProviderSectionItemProps) {
   const {
     attributes,
@@ -185,17 +174,6 @@ function ProviderSectionItem({
             onToggle={handleToggleEnableChatModel}
             onDelete={handleDeleteChatModel}
           />
-
-          <EmbeddingModelsTable
-            provider={provider}
-            app={app}
-            plugin={plugin}
-            t={t}
-            models={embeddingModels}
-            sensors={modelSensors}
-            onDragEnd={handleEmbeddingModelDragEnd}
-            onDelete={handleDeleteEmbeddingModel}
-          />
         </div>
       )}
     </div>
@@ -292,93 +270,6 @@ function ChatModelsTable({
   )
 }
 
-type EmbeddingModelsTableProps = {
-  provider: LLMProvider
-  app: App
-  plugin: SmartComposerPlugin
-  t: Translator
-  models: EmbeddingModel[]
-  sensors: ReturnType<typeof useSensors>
-  onDragEnd: (event: DragEndEvent) => void
-  onDelete: (modelId: string) => void
-}
-
-function EmbeddingModelsTable({
-  provider,
-  app,
-  plugin,
-  t,
-  models,
-  sensors,
-  onDragEnd,
-  onDelete,
-}: EmbeddingModelsTableProps) {
-  const items = models.map((model) => model.id)
-
-  return (
-    <div className="smtcmp-models-subsection">
-      <div className="smtcmp-models-subsection-header">
-        <span>{t('settings.models.embeddingModels')}</span>
-        <button
-          className="smtcmp-add-model-btn"
-          onClick={() => {
-            const modal = new AddEmbeddingModelModal(app, plugin, provider)
-            modal.open()
-          }}
-        >
-          + {t('settings.models.addEmbeddingModel')}
-        </button>
-      </div>
-
-      {models.length > 0 ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-        >
-          <SortableContext items={items} strategy={verticalListSortingStrategy}>
-            <table className="smtcmp-models-table smtcmp-embedding-models-table">
-              <colgroup>
-                <col width={16} />
-                <col />
-                <col />
-                <col width={80} />
-                <col width={60} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th></th>
-                  <th>{t('settings.models.modelName')}</th>
-                  <th>Model (calling ID)</th>
-                  <th>Dimension</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {models.map((model) => (
-                  <EmbeddingModelRow
-                    key={model.id}
-                    provider={provider}
-                    model={model}
-                    app={app}
-                    plugin={plugin}
-                    t={t}
-                    onDelete={onDelete}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </SortableContext>
-        </DndContext>
-      ) : (
-        <div className="smtcmp-no-models">
-          {t('settings.models.noEmbeddingModelsConfigured')}
-        </div>
-      )}
-    </div>
-  )
-}
-
 type ChatModelRowProps = {
   provider: LLMProvider
   model: ChatModel
@@ -460,91 +351,6 @@ function ChatModelRow({
             >
               <Trash2 />
             </button>
-          )}
-        </div>
-      </td>
-    </tr>
-  )
-}
-
-type EmbeddingModelRowProps = {
-  provider: LLMProvider
-  model: EmbeddingModel
-  app: App
-  plugin: SmartComposerPlugin
-  t: Translator
-  onDelete: (modelId: string) => void
-}
-
-function EmbeddingModelRow({
-  provider,
-  model,
-  app,
-  plugin,
-  t,
-  onDelete,
-}: EmbeddingModelRowProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: model.id })
-
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  }
-
-  const isDefault = DEFAULT_EMBEDDING_MODELS.some(
-    (v) => v.id === model.id && v.providerId === model.providerId,
-  )
-
-  return (
-    <tr
-      ref={setNodeRef}
-      style={style}
-      className={isDragging ? 'smtcmp-row-dragging' : ''}
-      data-model-id={model.id}
-      data-model-key={`${provider.id}:${model.id}`}
-      {...attributes}
-      {...listeners}
-    >
-      <td>
-        <span
-          className="smtcmp-drag-handle"
-          aria-label={t('settings.models.dragHandle', 'Drag to reorder')}
-        >
-          <GripVertical />
-        </span>
-      </td>
-      <td title={model.id}>{model.name ?? model.model ?? model.id}</td>
-      <td title={model.model}>{model.model}</td>
-      <td>{model.dimension}</td>
-      <td>
-        <div className="smtcmp-settings-actions">
-          {!isDefault && (
-            <>
-              <button
-                onClick={() =>
-                  new EditEmbeddingModelModal(app, plugin, model).open()
-                }
-                className="clickable-icon"
-                title="Edit model"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <Edit />
-              </button>
-              <button
-                onClick={() => onDelete(model.id)}
-                className="clickable-icon"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <Trash2 />
-              </button>
-            </>
           )}
         </div>
       </td>
@@ -664,51 +470,6 @@ export function ProvidersAndModelsSection({
     }
   }
 
-  const handleEmbeddingModelDragEnd = async (
-    providerId: string,
-    { active, over }: DragEndEvent,
-  ) => {
-    if (!over || active.id === over.id) {
-      return
-    }
-
-    const providerModels = settings.embeddingModels.filter(
-      (model) => model.providerId === providerId,
-    )
-    const oldIndex = providerModels.findIndex((model) => model.id === active.id)
-    const newIndex = providerModels.findIndex((model) => model.id === over.id)
-    if (oldIndex < 0 || newIndex < 0) {
-      return
-    }
-
-    const reorderedProviderModels = arrayMove(
-      providerModels,
-      oldIndex,
-      newIndex,
-    )
-    const queue = [...reorderedProviderModels]
-    const updatedEmbeddingModels = settings.embeddingModels.map((model) => {
-      if (model.providerId !== providerId) {
-        return model
-      }
-      return queue.shift() ?? model
-    })
-
-    try {
-      await setSettings({
-        ...settings,
-        embeddingModels: updatedEmbeddingModels,
-      })
-      triggerProviderDropSuccess(providerId, String(active.id))
-    } catch (error) {
-      console.error(
-        '[Smart Composer] Failed to reorder embedding models:',
-        error,
-      )
-      new Notice('Failed to reorder embedding models.')
-    }
-  }
-
   const toggleProvider = (providerId: string) => {
     const newExpanded = new Set(expandedProviders)
     if (newExpanded.has(providerId)) {
@@ -724,9 +485,6 @@ export function ProvidersAndModelsSection({
       const associatedChatModels = settings.chatModels.filter(
         (m) => m.providerId === provider.id,
       )
-      const associatedEmbeddingModels = settings.embeddingModels.filter(
-        (m) => m.providerId === provider.id,
-      )
 
       // Handle default model reassignment before deletion
       const newSettings = { ...settings }
@@ -734,11 +492,6 @@ export function ProvidersAndModelsSection({
       // Find alternative chat models from other providers
       const otherChatModels = settings.chatModels.filter(
         (m) => m.providerId !== provider.id && (m.enable ?? true),
-      )
-
-      // Find alternative embedding models from other providers
-      const otherEmbeddingModels = settings.embeddingModels.filter(
-        (m) => m.providerId !== provider.id,
       )
 
       // Check if current chat model is from this provider and reassign
@@ -753,49 +506,12 @@ export function ProvidersAndModelsSection({
           otherChatModels.length > 0 ? otherChatModels[0].id : ''
       }
 
-      // Check if current embedding model is from this provider and reassign
-      if (
-        associatedEmbeddingModels.some(
-          (m) => m.id === settings.embeddingModelId,
-        )
-      ) {
-        newSettings.embeddingModelId =
-          otherEmbeddingModels.length > 0 ? otherEmbeddingModels[0].id : ''
-      }
-
       try {
-        const vectorManager = await plugin.tryGetVectorManager()
-
-        if (vectorManager) {
-          const embeddingStats = await vectorManager.getEmbeddingStats()
-
-          for (const embeddingModel of associatedEmbeddingModels) {
-            const embeddingStat = embeddingStats.find(
-              (v) => v.model === embeddingModel.id,
-            )
-
-            if (embeddingStat?.rowCount && embeddingStat.rowCount > 0) {
-              const embeddingModelClient = getEmbeddingModelClient({
-                settings,
-                embeddingModelId: embeddingModel.id,
-              })
-              await vectorManager.clearAllVectors(embeddingModelClient)
-            }
-          }
-        } else {
-          console.warn(
-            '[Smart Composer] Skip clearing embeddings because vector manager is unavailable.',
-          )
-        }
-
         // Delete provider and associated models
         await setSettings({
           ...newSettings,
           providers: settings.providers.filter((v) => v.id !== provider.id),
           chatModels: settings.chatModels.filter(
-            (v) => v.providerId !== provider.id,
-          ),
-          embeddingModels: settings.embeddingModels.filter(
             (v) => v.providerId !== provider.id,
           ),
         })
@@ -825,50 +541,6 @@ export function ProvidersAndModelsSection({
       } catch (error: unknown) {
         console.error('[Smart Composer] Failed to delete chat model:', error)
         new Notice('Failed to delete chat model.')
-      }
-    })()
-  }
-
-  const handleDeleteEmbeddingModel = (modelId: string) => {
-    if (modelId === settings.embeddingModelId) {
-      new Notice(
-        'Cannot remove model that is currently selected as embedding model',
-      )
-      return
-    }
-
-    void (async () => {
-      try {
-        const vectorManager = await plugin.tryGetVectorManager()
-        if (vectorManager) {
-          const embeddingStats = await vectorManager.getEmbeddingStats()
-          const embeddingStat = embeddingStats.find((v) => v.model === modelId)
-          const rowCount = embeddingStat?.rowCount || 0
-
-          if (rowCount > 0) {
-            const embeddingModelClient = getEmbeddingModelClient({
-              settings,
-              embeddingModelId: modelId,
-            })
-            await vectorManager.clearAllVectors(embeddingModelClient)
-          }
-        } else {
-          console.warn(
-            '[Smart Composer] Skip clearing embeddings because vector manager is unavailable.',
-          )
-        }
-        await setSettings({
-          ...settings,
-          embeddingModels: settings.embeddingModels.filter(
-            (v) => v.id !== modelId,
-          ),
-        })
-      } catch (error) {
-        console.error(
-          '[Smart Composer] Failed to delete embedding model:',
-          error,
-        )
-        new Notice('Failed to delete embedding model.')
       }
     })()
   }
@@ -959,10 +631,6 @@ export function ProvidersAndModelsSection({
               const chatModels = settings.chatModels.filter(
                 (m) => m.providerId === provider.id,
               )
-              const embeddingModels = settings.embeddingModels.filter(
-                (m) => m.providerId === provider.id,
-              )
-
               return (
                 <ProviderSectionItem
                   key={provider.id}
@@ -973,17 +641,12 @@ export function ProvidersAndModelsSection({
                   isExpanded={isExpanded}
                   toggleProvider={toggleProvider}
                   chatModels={chatModels}
-                  embeddingModels={embeddingModels}
                   modelSensors={modelSensors}
                   handleDeleteProvider={handleDeleteProvider}
                   handleDeleteChatModel={handleDeleteChatModel}
-                  handleDeleteEmbeddingModel={handleDeleteEmbeddingModel}
                   handleToggleEnableChatModel={handleToggleEnableChatModel}
                   handleChatModelDragEnd={(event) =>
                     void handleChatModelDragEnd(provider.id, event)
-                  }
-                  handleEmbeddingModelDragEnd={(event) =>
-                    void handleEmbeddingModelDragEnd(provider.id, event)
                   }
                 />
               )

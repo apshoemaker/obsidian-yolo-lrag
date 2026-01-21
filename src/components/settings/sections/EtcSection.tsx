@@ -4,7 +4,6 @@ import {
   DEFAULT_APPLY_MODEL_ID,
   DEFAULT_CHAT_MODELS,
   DEFAULT_CHAT_MODEL_ID,
-  DEFAULT_EMBEDDING_MODELS,
   DEFAULT_PROVIDERS,
 } from '../../../constants'
 import { useLanguage } from '../../../contexts/language-context'
@@ -79,16 +78,13 @@ export function EtcSection({ app }: EtcSectionProps) {
           const defaultApplyModelId =
             DEFAULT_CHAT_MODELS.find((v) => v.id === DEFAULT_APPLY_MODEL_ID)
               ?.id ?? DEFAULT_CHAT_MODELS[0].id
-          const defaultEmbeddingModelId = DEFAULT_EMBEDDING_MODELS[0].id
 
           await setSettings({
             ...settings,
             providers: [...DEFAULT_PROVIDERS],
             chatModels: [...DEFAULT_CHAT_MODELS],
-            embeddingModels: [...DEFAULT_EMBEDDING_MODELS],
             chatModelId: defaultChatModelId,
             applyModelId: defaultApplyModelId,
-            embeddingModelId: defaultEmbeddingModelId,
           })
           new Notice(t('settings.etc.resetProvidersSuccess'))
         })().catch((error: unknown) => {

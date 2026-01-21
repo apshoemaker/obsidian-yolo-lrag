@@ -6,8 +6,6 @@ export const it: TranslationKeys = {
     addSelectionToChat: 'Aggiungi selezione alla chat',
     addFileToChat: 'Aggiungi file alla chat',
     addFolderToChat: 'Aggiungi cartella alla chat',
-    rebuildVaultIndex: 'Ricostruisci indice completo del vault',
-    updateVaultIndex: 'Aggiorna indice per file modificati',
     continueWriting: 'AI continua scrittura',
     continueWritingSelected: 'AI continua scrittura (selezione)',
     customContinueWriting: 'AI continua personalizzato',
@@ -325,59 +323,9 @@ export const it: TranslationKeys = {
       noEmbeddingModelsConfigured: 'Nessun modello embedding configurato',
     },
     rag: {
-      title: 'RAG (Retrieval Augmented Generation)',
-      enableRag: 'Abilita RAG',
-      enableRagDesc:
-        "Permetti all'AI di cercare nel tuo vault note rilevanti per migliorare le risposte.",
-      embeddingModel: 'Modello embedding',
-      embeddingModelDesc:
-        'Modello usato per generare embeddings per la ricerca semantica.',
-      chunkSize: 'Dimensione chunk',
-      chunkSizeDesc: 'Numero di caratteri per chunk di testo.',
       thresholdTokens: 'Token soglia',
       thresholdTokensDesc:
         'Attiva RAG quando il contesto della chat supera questo numero di token.',
-      minSimilarity: 'Similarità minima',
-      minSimilarityDesc:
-        'Punteggio di similarità minimo (0-1) per includere un chunk nei risultati.',
-      limit: 'Limite',
-      limitDesc: 'Numero massimo di chunk da recuperare.',
-      includePatterns: 'Pattern di inclusione',
-      includePatternsDesc:
-        "Pattern glob per i file da includere nell'indice (uno per riga).",
-      excludePatterns: 'Pattern di esclusione',
-      excludePatternsDesc:
-        "Pattern glob per i file da escludere dall'indice (uno per riga).",
-      testPatterns: 'Testa pattern',
-      manageEmbeddingDatabase: 'Gestisci database embedding',
-      manage: 'Gestisci',
-      rebuildIndex: 'Ricostruisci indice',
-      selectedFolders: 'Cartelle selezionate',
-      excludedFolders: 'Cartelle escluse',
-      selectFoldersPlaceholder: 'Seleziona cartelle...',
-      selectFilesOrFoldersPlaceholder: 'Seleziona file o cartelle...',
-      selectExcludeFoldersPlaceholder: 'Seleziona cartelle da escludere...',
-      conflictNoteDefaultInclude: 'Nota: per default tutti i file sono inclusi',
-      conflictExact:
-        'Conflitto: questo percorso è sia incluso che escluso esplicitamente',
-      conflictParentExclude:
-        'Conflitto: una cartella genitore è esclusa, quindi questa inclusione è inefficace',
-      conflictChildExclude:
-        'Conflitto: cartelle figlio sono incluse, quindi questa esclusione è parzialmente inefficace',
-      conflictRule: 'Regola di conflitto',
-      autoUpdate: 'Aggiornamento automatico',
-      autoUpdateDesc:
-        "Aggiorna automaticamente l'indice quando i file vengono modificati.",
-      autoUpdateInterval: 'Intervallo aggiornamento automatico',
-      autoUpdateIntervalDesc:
-        "Tempo di attesa (in millisecondi) dopo che un file viene modificato prima di aggiornare l'indice.",
-      manualUpdateNow: 'Aggiorna ora',
-      manualUpdateNowDesc:
-        "Aggiorna manualmente l'indice per i file modificati dall'ultimo aggiornamento.",
-      advanced: 'Impostazioni avanzate',
-      indexProgressTitle: 'Progresso indicizzazione',
-      indexing: 'Indicizzazione in corso...',
-      notStarted: 'Non iniziato',
     },
     mcp: {
       title: 'MCP (Model Context Protocol)',
@@ -685,15 +633,6 @@ export const it: TranslationKeys = {
   },
 
   notices: {
-    rebuildingIndex: 'Ricostruzione indice vault in corso…',
-    rebuildComplete: 'Ricostruzione indice vault completata.',
-    rebuildFailed: 'Ricostruzione indice vault fallita.',
-    pgliteUnavailable: 'Risorse PGlite non disponibili; reinstalla il plugin.',
-    downloadingPglite:
-      'Download dipendenze PGlite da CDN (~20MB); potrebbe richiedere un momento…',
-    updatingIndex: 'Aggiornamento indice vault in corso…',
-    indexUpdated: 'Indice vault aggiornato.',
-    indexUpdateFailed: 'Aggiornamento indice vault fallito.',
     migrationComplete: 'Migrazione a storage JSON completata con successo.',
     migrationFailed:
       'Migrazione a storage JSON fallita; controlla la console per i dettagli.',

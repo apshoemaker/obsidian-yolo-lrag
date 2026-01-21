@@ -4,29 +4,32 @@ import {
   DEFAULT_APPLY_MODEL_ID,
   DEFAULT_CHAT_MODELS,
   DEFAULT_CHAT_MODEL_ID,
-  DEFAULT_EMBEDDING_MODELS,
   DEFAULT_PROVIDERS,
 } from '../../constants'
 import { assistantSchema } from '../../types/assistant.types'
 import { chatModelSchema } from '../../types/chat-model.types'
-import { embeddingModelSchema } from '../../types/embedding-model.types'
 import { mcpServerConfigSchema } from '../../types/mcp.types'
 import { llmProviderSchema } from '../../types/provider.types'
 
 import { SETTINGS_SCHEMA_VERSION } from './migrations'
 
+const lightragConfigSchema = z.object({
+  enabled: z.boolean().catch(false),
+  serverMode: z.enum(['external', 'auto-start']).catch('external'),
+  serverUrl: z.string().catch('http://localhost:9621'),
+  serverPath: z.string().optional(),
+  workingDir: z.string().optional(),
+  envFileContent: z.string().optional(),
+  defaultQueryMode: z
+    .enum(['local', 'global', 'hybrid', 'naive', 'mix'])
+    .catch('hybrid'),
+  autoIndex: z.boolean().optional(),
+})
+
 const ragOptionsSchema = z.object({
-  enabled: z.boolean().catch(true),
-  chunkSize: z.number().catch(1000),
   thresholdTokens: z.number().catch(20000),
-  minSimilarity: z.number().catch(0.0),
-  limit: z.number().catch(10),
-  excludePatterns: z.array(z.string()).catch([]),
-  includePatterns: z.array(z.string()).catch([]),
-  // auto update options
-  autoUpdateEnabled: z.boolean().catch(false),
-  autoUpdateIntervalHours: z.number().catch(24),
-  lastAutoUpdateAt: z.number().catch(0),
+  // LightRAG options
+  lightrag: lightragConfigSchema.optional(),
 })
 
 type TabCompletionOptionDefaults = {
@@ -215,10 +218,6 @@ export const smartComposerSettingsSchema = z.object({
 
   chatModels: z.array(chatModelSchema).catch([...DEFAULT_CHAT_MODELS]),
 
-  embeddingModels: z
-    .array(embeddingModelSchema)
-    .catch([...DEFAULT_EMBEDDING_MODELS]),
-
   chatModelId: z
     .string()
     .catch(
@@ -231,23 +230,14 @@ export const smartComposerSettingsSchema = z.object({
       DEFAULT_CHAT_MODELS.find((v) => v.id === DEFAULT_APPLY_MODEL_ID)?.id ??
         DEFAULT_CHAT_MODELS[0].id,
     ), // model for apply feature
-  embeddingModelId: z.string().catch(DEFAULT_EMBEDDING_MODELS[0].id), // model for embedding
 
   // System Prompt
   systemPrompt: z.string().catch(''),
 
   // RAG Options
   ragOptions: ragOptionsSchema.catch({
-    enabled: true,
-    chunkSize: 1000,
     thresholdTokens: 20000,
-    minSimilarity: 0.0,
-    limit: 10,
-    excludePatterns: [],
-    includePatterns: [],
-    autoUpdateEnabled: false,
-    autoUpdateIntervalHours: 24,
-    lastAutoUpdateAt: 0,
+    lightrag: undefined,
   }),
 
   // MCP configuration

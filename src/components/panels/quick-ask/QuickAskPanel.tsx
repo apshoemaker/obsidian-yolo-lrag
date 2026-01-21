@@ -24,7 +24,6 @@ import { APPLY_VIEW_TYPE } from '../../../constants'
 import { useApp } from '../../../contexts/app-context'
 import { useLanguage } from '../../../contexts/language-context'
 import { useMcp } from '../../../contexts/mcp-context'
-import { useRAG } from '../../../contexts/rag-context'
 import { useSettings } from '../../../contexts/settings-context'
 import { getChatModelClient } from '../../../core/llm/manager'
 import { useChatHistory } from '../../../hooks/useChatHistory'
@@ -121,7 +120,6 @@ export function QuickAskPanel({
   const { settings } = useSettings()
   const { setSettings } = useSettings()
   const { t } = useLanguage()
-  const { getRAGEngine } = useRAG()
   const { getMcpManager } = useMcp()
   const { createOrUpdateConversation, generateConversationTitle } =
     useChatHistory()
@@ -323,6 +321,19 @@ export function QuickAskPanel({
     [app, mentionables],
   )
 
+  // Create LightRAG query function if enabled
+  const queryLightRAG = useCallback(
+    async (query: string, onlyContext?: boolean) => {
+      const lightragConfig = settings.ragOptions.lightrag
+      if (!lightragConfig?.enabled) {
+        throw new Error('LightRAG is not enabled')
+      }
+      const coordinator = plugin.getLightragCoordinator()
+      return coordinator.query(query, undefined, onlyContext)
+    },
+    [settings.ragOptions.lightrag, plugin],
+  )
+
   // Build promptGenerator with context
   const promptGenerator = useMemo(() => {
     const globalSystemPrompt = settings.systemPrompt || ''
@@ -342,11 +353,16 @@ export function QuickAskPanel({
     const combinedSystemPrompt =
       `${globalSystemPrompt}\n\n${assistantPrompt}${contextSection}`.trim()
 
-    return new PromptGenerator(getRAGEngine, app, {
-      ...settings,
-      systemPrompt: combinedSystemPrompt,
-    })
-  }, [app, contextText, getRAGEngine, selectedAssistant, settings])
+    const lightragEnabled = settings.ragOptions.lightrag?.enabled
+    return new PromptGenerator(
+      app,
+      {
+        ...settings,
+        systemPrompt: combinedSystemPrompt,
+      },
+      lightragEnabled ? queryLightRAG : undefined,
+    )
+  }, [app, contextText, fileTitle, queryLightRAG, selectedAssistant, settings])
 
   // Track user scroll position to determine if we should auto-scroll
   useEffect(() => {

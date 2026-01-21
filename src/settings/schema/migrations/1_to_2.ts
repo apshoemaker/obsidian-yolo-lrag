@@ -1,9 +1,17 @@
 import { z } from 'zod'
 
 import { ChatModel } from '../../../types/chat-model.types'
-import { EmbeddingModel } from '../../../types/embedding-model.types'
-import { LLMProvider } from '../../../types/provider.types'
+import { LLMProvider, LLMProviderType } from '../../../types/provider.types'
 import { SettingMigration } from '../setting.types'
+
+// EmbeddingModel type defined inline for backward compatibility migration
+type EmbeddingModel = {
+  providerType: LLMProviderType
+  providerId: string
+  id: string
+  model: string
+  dimension: number
+}
 
 type NativeLLMModel = {
   provider: 'openai' | 'anthropic' | 'gemini' | 'groq'

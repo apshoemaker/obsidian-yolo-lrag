@@ -7,23 +7,20 @@ import {
   Plugin,
   TFile,
   TFolder,
-  normalizePath,
 } from 'obsidian'
 import { getLanguage } from 'obsidian'
 
 import { ApplyView } from './ApplyView'
 import { ChatView } from './ChatView'
 import { ChatProps } from './components/chat-view/Chat'
-import { InstallerUpdateRequiredModal } from './components/modals/InstallerUpdateRequiredModal'
 import { APPLY_VIEW_TYPE, CHAT_VIEW_TYPE } from './constants'
+import {
+  AutoIndexerState,
+  LightRAGAutoIndexer,
+} from './core/lightrag/lightragAutoIndexer'
+import { LightragCoordinator } from './core/lightrag/lightragCoordinator'
 import { McpCoordinator } from './core/mcp/mcpCoordinator'
 import type { McpManager } from './core/mcp/mcpManager'
-import { RagAutoUpdateService } from './core/rag/ragAutoUpdateService'
-import { RagCoordinator } from './core/rag/ragCoordinator'
-import type { RAGEngine } from './core/rag/ragEngine'
-import { DatabaseManager } from './database/DatabaseManager'
-import { PGLiteAbortedException } from './database/exception'
-import type { VectorManager } from './database/modules/vector/VectorManager'
 import { ChatViewNavigator } from './features/chat/chatViewNavigator'
 import type { InlineSuggestionGhostPayload } from './features/editor/inline-suggestion/inlineSuggestion'
 import { InlineSuggestionController } from './features/editor/inline-suggestion/inlineSuggestionController'
@@ -50,10 +47,7 @@ export default class SmartComposerPlugin extends Plugin {
   initialChatProps?: ChatProps // TODO: change this to use view state like ApplyView
   settingsChangeListeners: ((newSettings: SmartComposerSettings) => void)[] = []
   mcpManager: McpManager | null = null
-  dbManager: DatabaseManager | null = null
-  private dbManagerInitPromise: Promise<DatabaseManager> | null = null
   private timeoutIds: ReturnType<typeof setTimeout>[] = [] // Use ReturnType instead of number
-  private pgliteResourcePath?: string
   private isContinuationInProgress = false
   private activeAbortControllers: Set<AbortController> = new Set()
   private tabCompletionController: TabCompletionController | null = null
@@ -63,9 +57,9 @@ export default class SmartComposerPlugin extends Plugin {
   // Selection chat state
   private selectionChatController: SelectionChatController | null = null
   private chatViewNavigator: ChatViewNavigator | null = null
-  private ragAutoUpdateService: RagAutoUpdateService | null = null
-  private ragCoordinator: RagCoordinator | null = null
   private mcpCoordinator: McpCoordinator | null = null
+  private lightragCoordinator: LightragCoordinator | null = null
+  private lightragAutoIndexer: LightRAGAutoIndexer | null = null
   private writeAssistController: WriteAssistController | null = null
   // Model list cache for provider model fetching
   private modelListCache: Map<string, { models: string[]; timestamp: number }> =
@@ -101,24 +95,6 @@ export default class SmartComposerPlugin extends Plugin {
   // Clear all model list cache (called when settings modal closes)
   clearModelListCache(): void {
     this.modelListCache.clear()
-  }
-
-  private resolvePgliteResourcePath(): string {
-    if (!this.pgliteResourcePath) {
-      // manifest.dir 已经包含完整的插件目录路径（相对于 vault）
-      // 例如：.obsidian/plugins/obsidian-smart-composer 或 .obsidian/plugins/yolo
-      const pluginDir = this.manifest.dir
-      if (pluginDir) {
-        this.pgliteResourcePath = normalizePath(`${pluginDir}/vendor/pglite`)
-      } else {
-        // 如果 manifest.dir 不存在，使用 manifest.id 作为后备
-        const configDir = this.app.vault.configDir
-        this.pgliteResourcePath = normalizePath(
-          `${configDir}/plugins/${this.manifest.id}/vendor/pglite`,
-        )
-      }
-    }
-    return this.pgliteResourcePath
   }
 
   // Compute a robust panel anchor position just below the caret line
@@ -230,29 +206,6 @@ export default class SmartComposerPlugin extends Plugin {
     return this.chatViewNavigator
   }
 
-  private getRagAutoUpdateService(): RagAutoUpdateService {
-    if (!this.ragAutoUpdateService) {
-      this.ragAutoUpdateService = new RagAutoUpdateService({
-        getSettings: () => this.settings,
-        setSettings: (settings) => this.setSettings(settings),
-        getRagEngine: () => this.getRagCoordinator().getRagEngine(),
-        t: (key, fallback) => this.t(key, fallback),
-      })
-    }
-    return this.ragAutoUpdateService
-  }
-
-  private getRagCoordinator(): RagCoordinator {
-    if (!this.ragCoordinator) {
-      this.ragCoordinator = new RagCoordinator({
-        app: this.app,
-        getSettings: () => this.settings,
-        getDbManager: () => this.getDbManager(),
-      })
-    }
-    return this.ragCoordinator
-  }
-
   private getMcpCoordinator(): McpCoordinator {
     if (!this.mcpCoordinator) {
       this.mcpCoordinator = new McpCoordinator({
@@ -263,6 +216,77 @@ export default class SmartComposerPlugin extends Plugin {
       })
     }
     return this.mcpCoordinator
+  }
+
+  getLightragCoordinator(): LightragCoordinator {
+    if (!this.lightragCoordinator) {
+      this.lightragCoordinator = new LightragCoordinator({
+        getSettings: () => this.settings,
+        getVaultPath: () => {
+          // Get the absolute path to the vault
+          const adapter = this.app.vault.adapter
+          if ('basePath' in adapter) {
+            return (adapter as { basePath: string }).basePath
+          }
+          // Fallback for mobile or other adapters
+          return this.app.vault.getName()
+        },
+      })
+    }
+    return this.lightragCoordinator
+  }
+
+  /**
+   * Initialize LightRAG auto-start if configured.
+   * Called during plugin load.
+   */
+  private async initLightragAutoStart(): Promise<void> {
+    const config = this.settings.ragOptions.lightrag
+    if (config?.enabled && config.serverMode === 'auto-start') {
+      try {
+        const coordinator = this.getLightragCoordinator()
+        await coordinator.ensureServerRunning()
+      } catch (error) {
+        console.error('[Smart Composer] Failed to auto-start LightRAG server:', error)
+      }
+    }
+  }
+
+  /**
+   * Initialize the LightRAG auto-indexer.
+   * Called during plugin load.
+   */
+  private async initLightragAutoIndexer(): Promise<void> {
+    const config = this.settings.ragOptions.lightrag
+    if (!config?.enabled) {
+      return
+    }
+
+    this.lightragAutoIndexer = new LightRAGAutoIndexer({
+      app: this.app,
+      coordinator: this.getLightragCoordinator(),
+      getAutoIndexEnabled: () =>
+        this.settings.ragOptions.lightrag?.autoIndex ?? false,
+      loadState: async () => {
+        const data = await this.loadData()
+        return data?.lightragAutoIndexerState ?? null
+      },
+      saveState: async (state: AutoIndexerState) => {
+        const data = (await this.loadData()) ?? {}
+        data.lightragAutoIndexerState = state
+        await this.saveData(data)
+      },
+    })
+
+    await this.lightragAutoIndexer.initialize()
+  }
+
+  /**
+   * Get the LightRAG auto-indexer instance.
+   * Returns null if not initialized (e.g., LightRAG is disabled).
+   */
+  getLightragAutoIndexer(): LightRAGAutoIndexer | null {
+    return this.lightragAutoIndexer
   }
 
   private createSmartSpaceTriggerExtension(): Extension {
@@ -335,7 +359,7 @@ export default class SmartComposerPlugin extends Plugin {
         ? continuation.useVaultSearch
         : typeof overrides?.useVaultSearch === 'boolean'
           ? overrides.useVaultSearch
-          : Boolean(this.settings.ragOptions?.enabled)
+          : Boolean(this.settings.ragOptions?.lightrag?.enabled)
 
     return { temperature, topP, stream, useVaultSearch }
   }
@@ -481,7 +505,7 @@ export default class SmartComposerPlugin extends Plugin {
           this.getActiveConversationOverrides(),
         resolveContinuationParams: (overrides) =>
           this.resolveContinuationParams(overrides),
-        getRagEngine: () => this.getRAGEngine(),
+        getLightragCoordinator: () => this.getLightragCoordinator(),
         getEditorView: (editor) => this.getEditorView(editor),
         closeSmartSpace: () => this.closeSmartSpace(),
         registerTimeout: (callback, timeout) =>
@@ -651,119 +675,6 @@ export default class SmartComposerPlugin extends Plugin {
       }),
     )
 
-    // Auto update: listen to vault file changes and schedule incremental index updates
-    this.registerEvent(
-      this.app.vault.on('create', (file) =>
-        this.getRagAutoUpdateService().onVaultFileChanged(file),
-      ),
-    )
-    this.registerEvent(
-      this.app.vault.on('modify', (file) =>
-        this.getRagAutoUpdateService().onVaultFileChanged(file),
-      ),
-    )
-    this.registerEvent(
-      this.app.vault.on('delete', (file) =>
-        this.getRagAutoUpdateService().onVaultFileChanged(file),
-      ),
-    )
-    this.registerEvent(
-      this.app.vault.on('rename', (file, oldPath) => {
-        const service = this.getRagAutoUpdateService()
-        service.onVaultFileChanged(file)
-        if (oldPath) service.onVaultPathChanged(oldPath)
-      }),
-    )
-
-    this.addCommand({
-      id: 'rebuild-vault-index',
-      name: this.t('commands.rebuildVaultIndex'),
-      callback: async () => {
-        // 预检查 PGlite 资源
-        try {
-          const dbManager = await this.getDbManager()
-          const resourceCheck = dbManager.checkPGliteResources()
-
-          if (!resourceCheck.available) {
-            new Notice(
-              this.t(
-                'notices.pgliteUnavailable',
-                'PGlite resources unavailable. Please reinstall the plugin.',
-              ),
-              5000,
-            )
-            return
-          }
-        } catch (error) {
-          console.warn('Failed to check PGlite resources:', error)
-          // 继续执行，让实际的加载逻辑处理错误
-        }
-
-        const notice = new Notice(this.t('notices.rebuildingIndex'), 0)
-        try {
-          const ragEngine = await this.getRAGEngine()
-          await ragEngine.updateVaultIndex(
-            { reindexAll: true },
-            (queryProgress) => {
-              if (queryProgress.type === 'indexing') {
-                const { completedChunks, totalChunks } =
-                  queryProgress.indexProgress
-                notice.setMessage(
-                  `Indexing chunks: ${completedChunks} / ${totalChunks}${
-                    queryProgress.indexProgress.waitingForRateLimit
-                      ? '\n(waiting for rate limit to reset)'
-                      : ''
-                  }`,
-                )
-              }
-            },
-          )
-          notice.setMessage(this.t('notices.rebuildComplete'))
-        } catch (error) {
-          console.error(error)
-          notice.setMessage(this.t('notices.rebuildFailed'))
-        } finally {
-          this.registerTimeout(() => {
-            notice.hide()
-          }, 1000)
-        }
-      },
-    })
-
-    this.addCommand({
-      id: 'update-vault-index',
-      name: this.t('commands.updateVaultIndex'),
-      callback: async () => {
-        const notice = new Notice(this.t('notices.updatingIndex'), 0)
-        try {
-          const ragEngine = await this.getRAGEngine()
-          await ragEngine.updateVaultIndex(
-            { reindexAll: false },
-            (queryProgress) => {
-              if (queryProgress.type === 'indexing') {
-                const { completedChunks, totalChunks } =
-                  queryProgress.indexProgress
-                notice.setMessage(
-                  `Indexing chunks: ${completedChunks} / ${totalChunks}${
-                    queryProgress.indexProgress.waitingForRateLimit
-                      ? '\n(waiting for rate limit to reset)'
-                      : ''
-                  }`,
-                )
-              }
-            },
-          )
-          notice.setMessage(this.t('notices.indexUpdated'))
-        } catch (error) {
-          console.error(error)
-          notice.setMessage(this.t('notices.indexUpdateFailed'))
-        } finally {
-          this.registerTimeout(() => {
-            notice.hide()
-          }, 1000)
-        }
-      },
-    })
     // This adds a settings tab so the user can configure various aspects of the plugin
     this.addSettingTab(new SmartComposerSettingTab(this.app, this))
 
@@ -799,6 +710,12 @@ export default class SmartComposerPlugin extends Plugin {
         this.initializeSelectionChat()
       }
     })
+
+    // Initialize LightRAG auto-start if configured
+    void this.initLightragAutoStart()
+
+    // Initialize LightRAG auto-indexer
+    void this.initLightragAutoIndexer()
   }
 
   onunload() {
@@ -815,25 +732,17 @@ export default class SmartComposerPlugin extends Plugin {
     this.timeoutIds.forEach((id) => clearTimeout(id))
     this.timeoutIds = []
 
-    // RagEngine cleanup
-    this.ragCoordinator?.cleanup()
-    this.ragCoordinator = null
-
-    // Promise cleanup
-    this.dbManagerInitPromise = null
-
-    // DatabaseManager cleanup
-    if (this.dbManager) {
-      void this.dbManager.cleanup()
-    }
-    this.dbManager = null
-
     // McpManager cleanup
     this.mcpCoordinator?.cleanup()
     this.mcpCoordinator = null
     this.mcpManager = null
-    this.ragAutoUpdateService?.cleanup()
-    this.ragAutoUpdateService = null
+
+    // LightRAG cleanup
+    this.lightragAutoIndexer?.cleanup()
+    this.lightragAutoIndexer = null
+    this.lightragCoordinator?.cleanup()
+    this.lightragCoordinator = null
+
     // Ensure all in-flight requests are aborted on unload
     this.cancelAllAiTasks()
     this.clearTabCompletionTimer()
@@ -857,7 +766,6 @@ ${validationResult.error.issues.map((v) => v.message).join('\n')}`)
 
     this.settings = newSettings
     await this.saveData(newSettings)
-    this.ragCoordinator?.updateSettings(newSettings)
     this.settingsChangeListeners.forEach((listener) => listener(newSettings))
   }
 
@@ -890,50 +798,6 @@ ${validationResult.error.issues.map((v) => v.message).join('\n')}`)
 
   async addFolderToChat(folder: TFolder) {
     await this.getChatViewNavigator().addFolderToChat(folder)
-  }
-
-  async getDbManager(): Promise<DatabaseManager> {
-    if (this.dbManager) {
-      return this.dbManager
-    }
-
-    if (!this.dbManagerInitPromise) {
-      this.dbManagerInitPromise = (async () => {
-        try {
-          this.dbManager = await DatabaseManager.create(
-            this.app,
-            this.resolvePgliteResourcePath(),
-          )
-          return this.dbManager
-        } catch (error) {
-          this.dbManagerInitPromise = null
-          if (error instanceof PGLiteAbortedException) {
-            new InstallerUpdateRequiredModal(this.app).open()
-          }
-          throw error
-        }
-      })()
-    }
-
-    // if initialization is running, wait for it to complete instead of creating a new initialization promise
-    return this.dbManagerInitPromise
-  }
-
-  async tryGetVectorManager(): Promise<VectorManager | null> {
-    try {
-      const dbManager = await this.getDbManager()
-      return dbManager.getVectorManager()
-    } catch (error) {
-      console.warn(
-        '[Smart Composer] Failed to initialize vector manager, skip vector-dependent operations.',
-        error,
-      )
-      return null
-    }
-  }
-
-  async getRAGEngine(): Promise<RAGEngine> {
-    return this.getRagCoordinator().getRagEngine()
   }
 
   async getMcpManager(): Promise<McpManager> {

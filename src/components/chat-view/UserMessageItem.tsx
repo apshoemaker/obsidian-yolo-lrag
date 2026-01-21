@@ -4,7 +4,7 @@ import { ChatUserMessage } from '../../types/chat'
 import { Mentionable } from '../../types/mentionable'
 
 import ChatUserInput, { ChatUserInputRef } from './chat-input/ChatUserInput'
-import SimilaritySearchResults from './SimilaritySearchResults'
+import LightRAGSourcesDisplay from './LightRAGSourcesDisplay'
 
 export type UserMessageItemProps = {
   message: ChatUserMessage
@@ -40,10 +40,8 @@ export default function UserMessageItem({
         modelId={modelId}
         onModelChange={onModelChange}
       />
-      {message.similaritySearchResults && (
-        <SimilaritySearchResults
-          similaritySearchResults={message.similaritySearchResults}
-        />
+      {message.lightragSources && message.lightragSources.length > 0 && (
+        <LightRAGSourcesDisplay sources={message.lightragSources} />
       )}
     </div>
   )

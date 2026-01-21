@@ -12,9 +12,9 @@ import { ChatPreferencesSection } from './sections/ChatPreferencesSection'
 import { ContinuationSection } from './sections/ContinuationSection'
 import { DefaultModelsAndPromptsSection } from './sections/DefaultModelsAndPromptsSection'
 import { EtcSection } from './sections/EtcSection'
+import { LightRAGSection } from './sections/LightRAGSection'
 import { McpSection } from './sections/McpSection'
 import { ProvidersAndModelsSection } from './sections/ProvidersAndModelsSection'
-import { RAGSection } from './sections/RAGSection'
 
 type SettingsTabRootProps = {
   app: App
@@ -42,7 +42,7 @@ function SettingsContent({ app, plugin }: SettingsTabRootProps) {
       <DefaultModelsAndPromptsSection />
       <ChatPreferencesSection />
       <AssistantsSection app={app} />
-      <RAGSection app={app} plugin={plugin} />
+      <LightRAGSection app={app} plugin={plugin} />
       <McpSection app={app} plugin={plugin} />
       <ContinuationSection app={app} />
       <EtcSection app={app} plugin={plugin} />

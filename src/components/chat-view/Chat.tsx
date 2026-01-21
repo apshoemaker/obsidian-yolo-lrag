@@ -17,7 +17,7 @@ import { APPLY_VIEW_TYPE } from '../../constants'
 import { useApp } from '../../contexts/app-context'
 import { useLanguage } from '../../contexts/language-context'
 import { useMcp } from '../../contexts/mcp-context'
-import { useRAG } from '../../contexts/rag-context'
+import { usePlugin } from '../../contexts/plugin-context'
 import { useSettings } from '../../contexts/settings-context'
 import {
   LLMAPIKeyInvalidException,
@@ -54,11 +54,11 @@ import { ErrorModal } from '../modals/ErrorModal'
 import { AssistantSelector } from './AssistantSelector'
 import AssistantToolMessageGroupItem from './AssistantToolMessageGroupItem'
 import ChatSettingsButton from './chat-input/ChatSettingsButton'
+import { ChatMode } from './chat-input/ChatModeSelect'
 import ChatUserInput, { ChatUserInputRef } from './chat-input/ChatUserInput'
 import { editorStateToPlainText } from './chat-input/utils/editor-state-to-plain-text'
 import { ChatListDropdown } from './ChatListDropdown'
 import Composer from './Composer'
-import QueryProgress, { QueryProgressState } from './QueryProgress'
 import { useAutoScroll } from './useAutoScroll'
 import { useChatStreamManager } from './useChatStreamManager'
 import UserMessageItem from './UserMessageItem'
@@ -112,8 +112,8 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   const app = useApp()
   const { settings } = useSettings()
   const { t } = useLanguage()
-  const { getRAGEngine } = useRAG()
   const { getMcpManager } = useMcp()
+  const plugin = usePlugin()
 
   const {
     createOrUpdateConversation,
@@ -124,9 +124,28 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     generateConversationTitle,
     chatList,
   } = useChatHistory()
+
+  // Create LightRAG query function if enabled
+  const queryLightRAG = useCallback(
+    async (query: string, onlyContext?: boolean) => {
+      const lightragConfig = settings.ragOptions.lightrag
+      if (!lightragConfig?.enabled) {
+        throw new Error('LightRAG is not enabled')
+      }
+      const coordinator = plugin.getLightragCoordinator()
+      return coordinator.query(query, undefined, onlyContext)
+    },
+    [settings.ragOptions.lightrag, plugin],
+  )
+
   const promptGenerator = useMemo(() => {
-    return new PromptGenerator(getRAGEngine, app, settings)
-  }, [getRAGEngine, app, settings])
+    const lightragEnabled = settings.ragOptions.lightrag?.enabled
+    return new PromptGenerator(
+      app,
+      settings,
+      lightragEnabled ? queryLightRAG : undefined,
+    )
+  }, [app, settings, queryLightRAG])
 
   // Per-conversation suppression: 'none' | 'hidden' | 'deleted'
   // hidden: show badge with strike-through; deleted: remove entirely
@@ -159,9 +178,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null)
   const [currentConversationId, setCurrentConversationId] =
     useState<string>(uuidv4())
-  const [queryProgress, setQueryProgress] = useState<QueryProgressState>({
-    type: 'idle',
-  })
 
   const activeView = props.activeView ?? 'chat'
   const onChangeView = props.onChangeView
@@ -188,6 +204,13 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
   const [messageModelMap, setMessageModelMap] = useState<Map<string, string>>(
     new Map(),
   )
+
+  // Per-conversation chat mode (chat/agent)
+  const conversationChatModeRef = useRef<Map<string, ChatMode>>(new Map())
+  const [conversationChatMode, setConversationChatMode] = useState<ChatMode>(
+    (settings.chatOptions.chatMode as ChatMode) ?? 'chat',
+  )
+
   const submitMutationPendingRef = useRef(false)
 
   const groupedChatMessages: (ChatUserMessage | AssistantToolMessageGroup)[] =
@@ -265,6 +288,7 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     promptGenerator,
     conversationOverrides: conversationOverrides ?? undefined,
     modelId: conversationModelId,
+    chatMode: conversationChatMode,
   })
 
   const persistConversation = useCallback(
@@ -319,6 +343,11 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
           conversationModelIdRef.current.get(conversationId) ??
           settings.chatModelId
         setConversationModelId(modelFromRef)
+        // Restore chat mode for this conversation
+        const modeFromRef =
+          conversationChatModeRef.current.get(conversationId) ??
+          ((settings.chatOptions.chatMode as ChatMode) ?? 'chat')
+        setConversationChatMode(modeFromRef)
         // Reset per-message model mapping when switching conversation
         setMessageModelMap(new Map())
         const newInputMessage = getNewInputMessage(
@@ -328,9 +357,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
         )
         setInputMessage(newInputMessage)
         setFocusedMessageId(newInputMessage.id)
-        setQueryProgress({
-          type: 'idle',
-        })
       } catch (error) {
         new Notice('Failed to load conversation')
         console.error('Failed to load conversation', error)
@@ -359,6 +385,9 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     setConversationOverrides(null)
     conversationModelIdRef.current.set(newId, settings.chatModelId)
     setConversationModelId(settings.chatModelId)
+    const defaultChatMode = (settings.chatOptions.chatMode as ChatMode) ?? 'chat'
+    conversationChatModeRef.current.set(newId, defaultChatMode)
+    setConversationChatMode(defaultChatMode)
     setMessageModelMap(new Map())
     setChatMessages([])
     const newInputMessage = getNewInputMessage(
@@ -379,9 +408,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
     setAddedBlockKey(null)
     setInputMessage(newInputMessage)
     setFocusedMessageId(newInputMessage.id)
-    setQueryProgress({
-      type: 'idle',
-    })
     abortActiveStreams()
   }
 
@@ -394,9 +420,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       useVaultSearch?: boolean
     }) => {
       abortActiveStreams()
-      setQueryProgress({
-        type: 'idle',
-      })
 
       // Update the chat history to show the new user message
       setChatMessages(inputChatMessages)
@@ -412,28 +435,27 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
       const compiledMessages = await Promise.all(
         inputChatMessages.map(async (message) => {
           if (message.role === 'user' && message.id === lastMessage.id) {
-            const { promptContent, similaritySearchResults } =
+            const { promptContent, lightragSources } =
               await promptGenerator.compileUserMessagePrompt({
                 message,
                 useVaultSearch,
-                onQueryProgressChange: setQueryProgress,
               })
             return {
               ...message,
               promptContent,
-              similaritySearchResults,
+              lightragSources,
             }
           } else if (message.role === 'user' && !message.promptContent) {
             // Ensure all user messages have prompt content
             // This is a fallback for cases where compilation was missed earlier in the process
-            const { promptContent, similaritySearchResults } =
+            const { promptContent, lightragSources } =
               await promptGenerator.compileUserMessagePrompt({
                 message,
               })
             return {
               ...message,
               promptContent,
-              similaritySearchResults,
+              lightragSources,
             }
           }
           return message
@@ -1213,7 +1235,6 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
             />
           ),
         )}
-        <QueryProgress state={queryProgress} />
         {showContinueResponseButton && (
           <div className="smtcmp-continue-response-button-container">
             <button
@@ -1338,6 +1359,11 @@ const Chat = forwardRef<ChatRef, ChatProps>((props, ref) => {
           showConversationSettingsButton={false}
           displayMentionables={displayMentionablesForInput}
           onDeleteFromAll={handleMentionableDeleteFromAll}
+          chatMode={conversationChatMode}
+          onModeChange={(mode) => {
+            setConversationChatMode(mode)
+            conversationChatModeRef.current.set(currentConversationId, mode)
+          }}
         />
       </div>
     </div>

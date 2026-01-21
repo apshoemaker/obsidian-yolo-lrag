@@ -7,7 +7,6 @@ import { AppProvider } from '../../../contexts/app-context'
 import { LanguageProvider } from '../../../contexts/language-context'
 import { McpProvider } from '../../../contexts/mcp-context'
 import { PluginProvider } from '../../../contexts/plugin-context'
-import { RAGProvider } from '../../../contexts/rag-context'
 import { SettingsProvider } from '../../../contexts/settings-context'
 import SmartComposerPlugin from '../../../main'
 import {
@@ -182,26 +181,22 @@ export class QuickAskOverlay {
         >
           <LanguageProvider>
             <AppProvider app={this.options.plugin.app}>
-              <RAGProvider
-                getRAGEngine={() => this.options.plugin.getRAGEngine()}
+              <McpProvider
+                getMcpManager={() => this.options.plugin.getMcpManager()}
               >
-                <McpProvider
-                  getMcpManager={() => this.options.plugin.getMcpManager()}
-                >
-                  <QuickAskPanel
-                    plugin={this.options.plugin}
-                    editor={this.options.editor}
-                    view={this.options.view}
-                    contextText={this.options.contextText}
-                    fileTitle={this.options.fileTitle}
-                    onClose={this.closeWithAnimation}
-                    containerRef={this.containerRef}
-                    onOverlayStateChange={this.handleOverlayStateChange}
-                    onDragOffset={this.handleDragOffset}
-                    onResize={this.handleResize}
-                  />
-                </McpProvider>
-              </RAGProvider>
+                <QuickAskPanel
+                  plugin={this.options.plugin}
+                  editor={this.options.editor}
+                  view={this.options.view}
+                  contextText={this.options.contextText}
+                  fileTitle={this.options.fileTitle}
+                  onClose={this.closeWithAnimation}
+                  containerRef={this.containerRef}
+                  onOverlayStateChange={this.handleOverlayStateChange}
+                  onDragOffset={this.handleDragOffset}
+                  onResize={this.handleResize}
+                />
+              </McpProvider>
             </AppProvider>
           </LanguageProvider>
         </SettingsProvider>

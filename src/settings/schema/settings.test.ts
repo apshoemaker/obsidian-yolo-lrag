@@ -28,24 +28,10 @@ describe('parseSmartComposerSettings', () => {
       result.chatModels.some((model) => model.id === result.applyModelId),
     ).toBe(true)
 
-    expect(result.embeddingModels.length).toBeGreaterThan(0)
-    expect(
-      result.embeddingModels.some(
-        (model) => model.id === result.embeddingModelId,
-      ),
-    ).toBe(true)
-
     expect(result.systemPrompt).toBe('')
 
     expect(result.ragOptions).toMatchObject({
-      enabled: true,
-      chunkSize: 1000,
       thresholdTokens: 20000,
-      minSimilarity: 0.0,
-      limit: 10,
-      autoUpdateEnabled: false,
-      autoUpdateIntervalHours: 24,
-      lastAutoUpdateAt: 0,
     })
 
     expect(result.mcp.servers).toEqual([])

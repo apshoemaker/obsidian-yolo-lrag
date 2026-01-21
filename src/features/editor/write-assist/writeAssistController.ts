@@ -3,8 +3,8 @@ import { App, Editor, Notice, TFile, TFolder } from 'obsidian'
 
 import type { ApplyViewState } from '../../../ApplyView'
 import { APPLY_VIEW_TYPE } from '../../../constants'
+import type { LightragCoordinator } from '../../../core/lightrag/lightragCoordinator'
 import { getChatModelClient } from '../../../core/llm/manager'
-import type { RAGEngine } from '../../../core/rag/ragEngine'
 import type { SmartComposerSettings } from '../../../settings/schema/setting.types'
 import type { ConversationOverrideSettings } from '../../../types/conversation-settings.types'
 import type { LLMRequestBase, RequestMessage } from '../../../types/llm/request'
@@ -29,7 +29,7 @@ type WriteAssistDeps = {
     stream: boolean
     useVaultSearch: boolean
   }
-  getRagEngine: () => Promise<RAGEngine>
+  getLightragCoordinator: () => LightragCoordinator
   getEditorView: (editor: Editor) => EditorView | null
   closeSmartSpace: () => void
   registerTimeout: (callback: () => void, timeout: number) => void
@@ -407,22 +407,8 @@ export class WriteAssistController {
       const hasContext = (baseContext ?? '').trim().length > 0
 
       let ragContextSection = ''
-      const knowledgeBaseRaw =
-        settings.continuationOptions?.knowledgeBaseFolders ?? []
-      const knowledgeBaseFolders: string[] = []
-      const knowledgeBaseFiles: string[] = []
-      for (const raw of knowledgeBaseRaw) {
-        const trimmed = raw.trim()
-        if (!trimmed) continue
-        const abstract = this.deps.app.vault.getAbstractFileByPath(trimmed)
-        if (abstract instanceof TFolder) {
-          knowledgeBaseFolders.push(abstract.path)
-        } else if (abstract instanceof TFile) {
-          knowledgeBaseFiles.push(abstract.path)
-        }
-      }
-      const ragGloballyEnabled = Boolean(settings.ragOptions?.enabled)
-      if (useVaultSearch && ragGloballyEnabled) {
+      const lightragEnabled = Boolean(settings.ragOptions?.lightrag?.enabled)
+      if (useVaultSearch && lightragEnabled) {
         try {
           const querySource = (
             baseContext ||
@@ -430,40 +416,22 @@ export class WriteAssistController {
             fileTitle
           ).trim()
           if (querySource.length > 0) {
-            const ragEngine = await this.deps.getRagEngine()
-            const ragResults = await ragEngine.processQuery({
-              query: querySource.slice(-4000),
-              scope:
-                knowledgeBaseFolders.length > 0 || knowledgeBaseFiles.length > 0
-                  ? {
-                      folders: knowledgeBaseFolders,
-                      files: knowledgeBaseFiles,
-                    }
-                  : undefined,
-            })
-            const snippetLimit = Math.max(
-              1,
-              Math.min(settings.ragOptions?.limit ?? 10, 10),
+            const lightragCoordinator = this.deps.getLightragCoordinator()
+            const lightragResult = await lightragCoordinator.query(
+              querySource.slice(-4000),
+              settings.ragOptions?.lightrag?.defaultQueryMode ?? 'hybrid',
+              true, // onlyContext - returns only the context without generating a full response
             )
-            const snippets = ragResults.slice(0, snippetLimit)
-            if (snippets.length > 0) {
-              const formatted = snippets
-                .map((snippet, index) => {
-                  const content = (snippet.content ?? '').trim()
-                  const truncated =
-                    content.length > 600
-                      ? `${content.slice(0, 600)}...`
-                      : content
-                  return `Snippet ${index + 1} (from ${snippet.path}):\n${truncated}`
-                })
-                .join('\n\n')
-              if (formatted.trim().length > 0) {
-                ragContextSection = `Vault snippets:\n\n${formatted}\n\n`
-              }
+            if (lightragResult.response && lightragResult.response.trim().length > 0) {
+              const truncated =
+                lightragResult.response.length > 2000
+                  ? `${lightragResult.response.slice(0, 2000)}...`
+                  : lightragResult.response
+              ragContextSection = `Vault context (via LightRAG):\n\n${truncated}\n\n`
             }
           }
         } catch (error) {
-          console.warn('Continuation RAG lookup failed:', error)
+          console.warn('Continuation LightRAG lookup failed:', error)
         }
       }
 

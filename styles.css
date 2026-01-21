@@ -7916,3 +7916,113 @@ body.smtcmp-quick-ask-global-interaction * {
   width: 100%;
   max-width: 100%;
 }
+
+/* LightRAG .env Editor */
+.smtcmp-lightrag-env-editor {
+  margin-top: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+
+.smtcmp-lightrag-env-editor .smtcmp-textarea-container {
+  width: 100%;
+}
+
+.smtcmp-lightrag-env-textarea {
+  width: 100%;
+  min-height: 300px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  resize: vertical;
+}
+
+.smtcmp-lightrag-env-actions {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  justify-content: flex-end;
+}
+
+.smtcmp-lightrag-server-controls {
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.smtcmp-lightrag-clear-controls {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+}
+
+.smtcmp-lightrag-clear-controls input {
+  width: 160px;
+}
+
+/* LightRAG Sources Display */
+.smtcmp-lightrag-sources {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--size-4-1);
+  border-left: 2px solid var(--text-faint);
+  padding-left: var(--size-4-1);
+}
+
+.smtcmp-lightrag-sources-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  padding: var(--size-2-3) var(--size-4-1);
+  user-select: none;
+
+  &:hover {
+    background-color: var(--background-modifier-hover);
+  }
+}
+
+.smtcmp-lightrag-sources-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.smtcmp-lightrag-sources-icon {
+  width: var(--size-4-3);
+  height: var(--size-4-3);
+}
+
+.smtcmp-lightrag-sources-toggle-icon {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+}
+
+.smtcmp-lightrag-sources-content {
+  color: var(--text-muted);
+  padding-left: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+
+.smtcmp-lightrag-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.smtcmp-lightrag-source-item {
+  display: flex;
+  align-items: center;
+}
+
+.smtcmp-lightrag-source-link {
+  color: var(--link-color);
+  cursor: pointer;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

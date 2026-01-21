@@ -1,11 +1,9 @@
 import { ChatModel } from './types/chat-model.types'
-import { EmbeddingModel } from './types/embedding-model.types'
 import { LLMProvider, LLMProviderType } from './types/provider.types'
 
 export const CHAT_VIEW_TYPE = 'smtcmp-chat-view'
 export const APPLY_VIEW_TYPE = 'smtcmp-apply-view'
 
-export const PGLITE_DB_PATH = '.smtcmp_vector_db.tar.gz'
 export const PLUGIN_ID = 'obsidian-smart-composer'
 
 // Default model ids (with provider prefix)
@@ -18,9 +16,6 @@ export const RECOMMENDED_MODELS_FOR_CHAT = [
   'openai/gpt-4.1',
 ]
 export const RECOMMENDED_MODELS_FOR_APPLY = ['openai/gpt-4.1-mini']
-export const RECOMMENDED_MODELS_FOR_EMBEDDING = [
-  'openai/text-embedding-3-small',
-]
 
 export const DEFAULT_CHAT_TITLE_PROMPT = {
   en: "You are a title generator. Generate a concise conversation title from the user's first message. Output the title only.",
@@ -399,35 +394,6 @@ export const DEFAULT_CHAT_MODELS: readonly ChatModel[] = [
     id: 'deepseek/deepseek-reasoner',
     model: 'deepseek-reasoner',
     enable: false,
-  },
-]
-
-/**
- * Important
- * 1. When adding new default embedding model, settings migration should be added
- * 2. If there's same embedding model id in user's settings, it's data should be overwritten by default embedding model
- */
-export const DEFAULT_EMBEDDING_MODELS: readonly EmbeddingModel[] = [
-  {
-    providerType: 'openai',
-    providerId: PROVIDER_TYPES_INFO.openai.defaultProviderId,
-    id: 'openai/text-embedding-3-small',
-    model: 'text-embedding-3-small',
-    dimension: 1536,
-  },
-  {
-    providerType: 'openai',
-    providerId: PROVIDER_TYPES_INFO.openai.defaultProviderId,
-    id: 'openai/text-embedding-3-large',
-    model: 'text-embedding-3-large',
-    dimension: 3072,
-  },
-  {
-    providerType: 'gemini',
-    providerId: PROVIDER_TYPES_INFO.gemini.defaultProviderId,
-    id: 'gemini/text-embedding-004',
-    model: 'text-embedding-004',
-    dimension: 768,
   },
 ]
 
